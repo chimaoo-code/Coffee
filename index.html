@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17362c">
+<title>Coffee Bench</title>
+<style>
+:root{color-scheme:light;--paper:#f4f2ea;--ink:#17362c;--muted:#4d6057;--line:#ccd5ca;--white:#fffdf7;--green:#dcebdd;--gold:#f6cf89;font:100%/1.5 system-ui,sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink)}
+header{background:var(--ink);color:var(--white);padding:1rem max(1rem,env(safe-area-inset-left))}
+header div,main{max-width:40rem;margin:auto}
+header a{font-family:Georgia,serif;font-size:1.45rem;text-decoration:none;color:inherit}
+main{padding:1.5rem 1rem max(2rem,env(safe-area-inset-bottom))}
+h1,h2,p{margin:0 0 .7rem}
+h1{font:normal clamp(2.55rem,8vw,4rem)/1.02 Georgia,serif;letter-spacing:-.055em;margin-bottom:1rem}
+h2{font-size:1.15rem}
+a{color:inherit;text-underline-offset:.2em}
+.back{display:inline-flex;align-items:center;min-height:44px;margin-bottom:.5rem}
+.panel,.method,.phase{background:var(--white);border:1px solid var(--line);border-radius:1rem;padding:1rem;margin-bottom:.75rem}
+legend,label{font-weight:700}
+fieldset{border:0;margin:0 0 1rem;padding:0;min-inline-size:0}
+legend{margin-bottom:.6rem;padding:0}
+.options,.methods,.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
+.methods{margin-top:1rem}
+.method{display:flex;min-height:7rem;flex-direction:column;justify-content:center;text-decoration:none;margin:0}
+.method strong{font:normal 1.42rem/1.12 Georgia,serif}
+.method small{margin-top:.45rem}
+.choice{position:relative;display:grid}
+.choice input{position:absolute;opacity:0}
+.choice span,button{min-height:46px;display:grid;place-items:center;padding:.5rem .55rem;border:1px solid var(--line);border-radius:.6rem;background:var(--white);text-align:center;color:var(--ink);cursor:pointer}
+.choice input:checked + span,.primary{background:var(--ink);color:var(--white)}
+:focus-visible,.choice input:focus-visible + span{outline:3px solid #a66912;outline-offset:3px}
+input[type=number],select{width:100%;min-height:46px;margin-top:.3rem;border:1px solid #899d90;border-radius:.55rem;background:var(--white);color:var(--ink);padding:.5rem;font:inherit}
+.cups{display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem}
+.hint,small,footer{font-size:.9rem;color:var(--muted)}
+.error{color:#9b321e;font-weight:650}
+.result{background:var(--ink);color:var(--white);padding:1rem 1.2rem}
+.weight{display:block;font:normal 3.6rem/1 Georgia,serif;color:var(--gold);margin:.35rem 0 .55rem}
+.weight small{color:inherit;font:inherit;font-size:1.55rem}
+.metrics{margin:.75rem 0 0}
+.metrics div{display:flex;justify-content:space-between;gap:.6rem;border-top:1px solid #ffffff50;padding:.55rem 0}
+.metrics dd{margin:0;font-weight:700;text-align:right}
+button{display:inline-block;font:inherit;font-weight:700}
+button:disabled{opacity:.55;cursor:default}
+summary{cursor:pointer;font-weight:700;padding:.55rem 0;min-height:44px}
+.grinder p:last-child{margin-bottom:0}
+.grinder output{font-variant-numeric:tabular-nums}
+#brew-clock{position:sticky;top:.2rem;z-index:1;background:var(--ink);color:var(--white);border-color:var(--ink)}
+.clock-row,.phase-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.clock-row button{padding-inline:.7rem}
+.clock{font-size:1.85rem;font-weight:700;font-variant-numeric:tabular-nums}
+#now{margin:.25rem 0 0;color:var(--gold);font-weight:650}
+.phase-list{list-style:none;padding:0;margin:.6rem 0 1rem}
+.phase{padding:.8rem 1rem}
+.phase p{margin:.25rem 0 0}
+.phase[aria-current=step]{background:var(--green);border-color:var(--ink);box-shadow:inset 4px 0 var(--ink)}
+.phase-target{font-weight:750;font-size:1.2rem}
+.phase time{color:var(--muted);font-variant-numeric:tabular-nums}
+footer{margin-top:1rem}
+@media(max-width:360px){.methods{grid-template-columns:1fr}.method{min-height:4.7rem}}
+</style>
+</head>
+<body>
+<header><div><a href="#home">Coffee Bench</a></div></header>
+<main>
+<section id="home">
+<h1>How are you making coffee?</h1>
+<fieldset>
+<legend>What are you starting with?</legend>
+<div class="options">
+<label class="choice"><input type="radio" name="coffee" value="ground" checked><span>Pre-ground</span></label>
+<label class="choice"><input type="radio" name="coffee" value="beans"><span>Whole beans</span></label>
+</div>
+</fieldset>
+<nav class="methods" aria-label="Brewing methods">
+<a class="method" href="#oxo"><strong>OXO Brew</strong><small>9-cup drip coffee maker</small></a>
+<a class="method" href="#pour"><strong>Blue Bottle</strong><small>Pour-over dripper</small></a>
+</nav>
+</section>
+<section id="oxo" hidden>
+<a class="back" href="#home">Back to brew methods</a>
+<h1>OXO Brew</h1>
+<div class="panel">
+<fieldset>
+<legend>Brew size</legend>
+<p class="hint">Each cup marking on the OXO tank is 5 US fl oz.</p>
+<div id="cups" class="cups"></div>
+</fieldset>
+<label for="strength">Strength</label>
+<select id="strength">
+<option value="7">Milder · 7 g per cup</option>
+<option value="8" selected>OXO standard · 8 g per cup</option>
+<option value="9">Stronger · 9 g per cup</option>
+</select>
+</div>
+<div class="panel result" aria-live="polite">
+<h2>Coffee grounds</h2>
+<output class="weight"><span id="oxo-dose"></span> <small>g</small></output>
+<dl class="metrics">
+<div><dt>Water to add</dt><dd id="oxo-water"></dd></div>
+<div><dt>Brewer setting</dt><dd id="oxo-mode"></dd></div>
+</dl>
+</div>
+<div class="grinder-slot"></div>
+<footer><a href="https://www.oxo.com/media/wysiwyg/PDF_Files/Brew_8710100_Booklet.pdf">OXO brewing guide</a></footer>
+</section>
+<section id="pour" hidden>
+<a class="back" href="#home">Back to brew methods</a>
+<h1>Blue Bottle Pour-Over</h1>
+<div class="panel">
+<div class="fields" id="pour-inputs">
+<label>Finished coffee (mL)<input id="yield" type="number" value="296" min="100" max="400" step="1" inputmode="numeric"></label>
+<label>Grounds (g)<input id="pour-dose" type="number" value="27" min="8" max="40" step="0.1" inputmode="decimal"></label>
+</div>
+<p class="hint" style="margin-top:.65rem">Estimated water accounts for about 2 mL held by the grounds per gram of coffee. Actual yield varies.</p>
+<p class="error" id="recipe-error" role="status" hidden>Enter 100–400 mL of finished coffee and 8–40 g of grounds.</p>
+</div>
+<div id="pour-recipe">
+<div class="panel result" aria-live="polite">
+<h2>Total brew water</h2>
+<output class="weight"><span id="pour-water"></span> <small>g</small></output>
+<div id="ratio"></div>
+</div>
+<div class="grinder-slot"></div>
+<section aria-labelledby="pours-heading">
+<h2 id="pours-heading">Pour sequence</h2>
+<p>Heat water to 195–205°F (91–96°C). Rinse the filter and discard the rinse water. Add the grounds, level the bed, then tare the full setup. Keep the scale running on the same tare through all pours.</p>
+<label><input id="timer-enabled" type="checkbox" checked> Show brew timer</label>
+<div class="panel" id="brew-clock">
+<div class="clock-row"><span class="clock" id="elapsed" aria-label="Elapsed time">0:00</span><div><button type="button" id="start">Start</button> <button type="button" id="reset" disabled>Reset</button></div></div>
+<p id="now" role="status">Start with your first pour.</p>
+</div>
+<ol class="phase-list" id="phases"></ol>
+</section>
+</div>
+<footer><a href="https://bluebottlecoffee.com/brew-guides/pour-over">Blue Bottle pour-over guide</a></footer>
+</section>
+</main>
+<template id="grinder-template">
+<section class="panel grinder">
+<h2>Breville Smart Grinder Pro</h2>
+<p>Start at grind size <strong class="suggested"></strong>. <strong class="duration"></strong></p>
+<details>
+<summary>Set grind size and calibrate time</summary>
+<p class="hint">Grind a sample at your chosen setting and weigh the grounds. Recalibrate when you switch beans or grind size.</p>
+<label>Grind size on dial<input type="number" class="grind-size" min="1" max="60" step="1" inputmode="numeric"></label>
+<div class="fields">
+<label>Sample time (s)<input type="number" class="sample-time" min="1" max="120" step="any" inputmode="decimal" placeholder="10"></label>
+<label>Sample grounds (g)<input type="number" class="sample-weight" min="0.1" max="250" step="any" inputmode="decimal" placeholder="20"></label>
+</div>
+<p class="hint status" style="margin-top:.6rem"></p>
+</details>
+<p class="hint">Weigh the result. For a dose longer than your grinder’s timer allows, grind in batches.</p>
+<footer><a href="https://assets.breville.com/BCG820/BCG820_USCM_IB_L26_LR.pdf#page=10">Breville grind chart</a></footer>
+</section>
+</template>
+<script>
+'use strict';
+const get = id => document.getElementById(id);
+const views = ['home', 'oxo', 'pour'];
+const phases = [
+  {at:0, name:'Bloom', fraction:50/350, laps:3},
+  {at:40, name:'First pour', fraction:150/350, laps:5},
+  {at:70, name:'Second pour', fraction:250/350, laps:5},
+  {at:100, name:'Final pour', fraction:1, laps:5},
+  {at:110, name:'Drawdown'}
+];
+const format = seconds => Math.floor(seconds/60) + ':' + String(seconds%60).padStart(2,'0');
+const storageKey = 'coffee-bench-v1';
+let preferences = {};
+try { preferences = JSON.parse(localStorage.getItem(storageKey)) || {}; } catch {}
+function save() {
+  try { localStorage.setItem(storageKey, JSON.stringify(preferences)); } catch {}
+}
+
+for (let cups = 2; cups <= 9; cups++) {
+  const label = document.createElement('label');
+  label.className = 'choice';
+  label.innerHTML = '<input type="radio" name="cups" value="' + cups + '"' +
+    (cups === 6 ? ' checked' : '') + '><span>' + cups + '</span>';
+  get('cups').append(label);
+}
+
+const grinders = {};
+for (const [method, suggested] of [['oxo', 48], ['pour', 40]]) {
+  const slot = get(method).querySelector('.grinder-slot');
+  slot.append(get('grinder-template').content.cloneNode(true));
+  const find = selector => slot.querySelector(selector);
+  const size = find('.grind-size');
+  const time = find('.sample-time');
+  const weight = find('.sample-weight');
+  const prior = preferences[method] || {};
+  size.value = prior.size ?? suggested;
+  time.value = prior.time ?? '';
+  weight.value = prior.weight ?? '';
+  find('.suggested').textContent = suggested;
+  grinders[method] = {slot, size, time, weight, duration:find('.duration'), status:find('.status')};
+  size.addEventListener('input', () => {
+    time.value = '';
+    weight.value = '';
+  });
+  slot.addEventListener('input', () => {
+    preferences[method] = {size:size.value, time:time.value, weight:weight.value};
+    save();
+    updateRecipes();
+  });
+}
+
+const valid = input => input.value !== '' && input.validity.valid;
+function updateGrinder(method, dose) {
+  const grinder = grinders[method];
+  const {slot, size, weight, time, duration, status} = grinder;
+  slot.hidden = document.querySelector('[name=coffee]:checked').value !== 'beans' || !dose;
+  if (slot.hidden) return;
+  const calibrated = [size, weight, time].every(valid);
+  const rate = calibrated ? weight.valueAsNumber / time.valueAsNumber : 2;
+  const seconds = Math.max(0.2, Math.round(5 * dose / rate) / 5);
+  duration.textContent = 'About ' + seconds.toLocaleString('en-US', {maximumFractionDigits:1}) + ' s' +
+    (calibrated ? ' at size ' + size.value + '.' : ' (uncalibrated estimate).');
+  status.textContent = calibrated
+    ? 'Calibrated at size ' + size.value + ' from your sample.'
+    : 'The initial estimate assumes 2 g/s. Enter a sample to calculate time for your grinder.';
+}
+
+let waterWeight = 350;
+const rows = phases.map(phase => {
+  const row = document.createElement('li');
+  row.className = 'phase';
+  const detail = phase.laps
+    ? 'Start at the center. Spiral out ' + phase.laps + ' laps, then spiral back in ' + phase.laps + ' laps.'
+    : 'Stop pouring and let the bed drain. Typical total brew time is 2:30–3:30.';
+  row.innerHTML = '<div class="phase-head"><strong>' + phase.name + '</strong><time>' + format(phase.at) +
+    '</time><span class="phase-target"></span></div><p>' + detail + '</p>' +
+    (phase.laps ? '<p class="hint">Aim to finish the pour in about 10 seconds.</p>' : '');
+  get('phases').append(row);
+  return row;
+});
+function updateRecipes() {
+  const cups = Number(document.querySelector('[name=cups]:checked').value);
+  const grounds = cups * Number(get('strength').value);
+  get('oxo-dose').textContent = grounds;
+  get('oxo-water').textContent = cups * 5 + ' fl oz · ' +
+    Math.round(cups * 5 * 29.5735295625).toLocaleString('en-US') + ' mL';
+  get('oxo-mode').textContent = cups <= 4 ? '2–4 cups' : '5–9 cups';
+  updateGrinder('oxo', grounds);
+  const yieldInput = get('yield');
+  const doseInput = get('pour-dose');
+  const recipeValid = valid(yieldInput) && valid(doseInput);
+  get('recipe-error').hidden = recipeValid;
+  get('pour-recipe').hidden = !recipeValid;
+  if (!recipeValid) return;
+  const dose = doseInput.valueAsNumber;
+  waterWeight = Math.round(yieldInput.valueAsNumber + 2 * dose);
+  get('pour-water').textContent = waterWeight;
+  get('ratio').textContent = 'Coffee to water · 1 : ' + (waterWeight/dose).toFixed(1);
+  rows.forEach((row, index) => {
+    const fraction = phases[index].fraction;
+    row.querySelector('.phase-target').textContent = fraction ? 'To ' + Math.round(fraction * waterWeight) + ' g total' : '';
+  });
+  updateGrinder('pour', dose);
+  renderTimer();
+}
+
+let startedAt = null;
+let pausedTime = 0;
+let interval = null;
+const elapsedTime = () => pausedTime + (startedAt === null ? 0 : performance.now() - startedAt);
+function renderTimer() {
+  const started = startedAt !== null || pausedTime > 0;
+  const seconds = Math.floor(elapsedTime()/1000);
+  const index = phases.findLastIndex(phase => seconds >= phase.at);
+  const phase = phases[index];
+  get('elapsed').textContent = format(seconds);
+  get('start').textContent = startedAt !== null ? 'Pause' : started ? 'Resume' : 'Start';
+  get('reset').disabled = !started;
+  rows.forEach((row, i) => {
+    if (started && i === index) row.setAttribute('aria-current','step');
+    else row.removeAttribute('aria-current');
+  });
+  let status = 'Start with your first pour.';
+  if (started && phase.fraction && seconds < phase.at + 10) {
+    status = phase.name + ' · to ' + Math.round(phase.fraction * waterWeight) +
+      ' g total · ' + phase.laps + ' laps out, ' + phase.laps + ' laps in';
+  } else if (started && phase.fraction) {
+    status = 'Next: ' + phases[index+1].name + ' at ' + format(phases[index+1].at);
+  } else if (started) {
+    status = 'Drawdown · stop when the bed drains.';
+  }
+  if (get('now').textContent !== status) get('now').textContent = status;
+}
+function stopTimer(reset) {
+  pausedTime = reset ? 0 : elapsedTime();
+  startedAt = null;
+  clearInterval(interval);
+  interval = null;
+  renderTimer();
+}
+get('start').addEventListener('click', () => {
+  if (startedAt !== null) {
+    stopTimer(false);
+    return;
+  }
+  startedAt = performance.now();
+  interval = setInterval(renderTimer, 150);
+  renderTimer();
+});
+get('reset').addEventListener('click', () => stopTimer(true));
+get('timer-enabled').addEventListener('change', event => {
+  get('brew-clock').hidden = !event.target.checked;
+  if (!event.target.checked) stopTimer(true);
+});
+get('pour-inputs').addEventListener('input', () => {
+  stopTimer(true);
+  updateRecipes();
+});
+get('cups').addEventListener('change', updateRecipes);
+get('strength').addEventListener('change', updateRecipes);
+for (const input of document.querySelectorAll('[name=coffee]')) {
+  if (preferences.coffee === input.value) input.checked = true;
+  input.addEventListener('change', () => {
+    preferences.coffee = input.value;
+    save();
+    updateRecipes();
+  });
+}
+function route() {
+  const fragment = location.hash.slice(1);
+  const view = views.includes(fragment) ? fragment : 'home';
+  views.forEach(id => { get(id).hidden = id !== view; });
+  if (view !== 'pour' && startedAt !== null) stopTimer(false);
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', route);
+updateRecipes();
+route();
+</script>
+</body>
+</html>
