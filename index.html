@@ -48,7 +48,8 @@ button:disabled{opacity:.55;cursor:default}
 summary{cursor:pointer;font-weight:700;padding:.55rem 0;min-height:44px}
 .grinder p:last-child{margin-bottom:0}
 .grinder output{font-variant-numeric:tabular-nums}
-#brew-clock{position:sticky;top:.2rem;z-index:1;background:var(--ink);color:var(--white);border-color:var(--ink)}
+.timer-toggle{display:inline-flex;align-items:center;gap:.4rem;min-height:44px}
+#brew-clock{position:sticky;top:max(.25rem,env(safe-area-inset-top));z-index:1;background:var(--ink);color:var(--white);border-color:var(--ink)}
 .clock-row,.phase-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
 .clock-row button{padding-inline:.7rem}
 .clock{font-size:1.85rem;font-weight:700;font-variant-numeric:tabular-nums}
@@ -110,13 +111,18 @@ footer{margin-top:1rem}
 <section id="pour" hidden>
 <a class="back" href="#home">Back to brew methods</a>
 <h1>Blue Bottle Pour-Over</h1>
+<label class="timer-toggle"><input id="timer-enabled" type="checkbox" checked> Show brew timer</label>
+<div class="panel" id="brew-clock">
+<div class="clock-row"><span class="clock" id="elapsed" aria-label="Elapsed time">0:00</span><div><button type="button" id="start">Start</button> <button type="button" id="reset" disabled>Reset</button></div></div>
+<p id="now" role="status">Start with your first pour.</p>
+</div>
 <div class="panel">
 <div class="fields" id="pour-inputs">
-<label>Finished coffee (mL)<input id="yield" type="number" value="296" min="100" max="400" step="1" inputmode="numeric"></label>
+<label>Finished coffee (mL)<input id="yield" type="number" value="296" min="88" max="439" step="1" inputmode="numeric"></label>
 <label>Grounds (g)<input id="pour-dose" type="number" value="27" min="8" max="40" step="0.1" inputmode="decimal"></label>
 </div>
-<p class="hint" style="margin-top:.65rem">Estimated water accounts for about 2 mL held by the grounds per gram of coffee. Actual yield varies.</p>
-<p class="error" id="recipe-error" role="status" hidden>Enter 100–400 mL of finished coffee and 8–40 g of grounds.</p>
+<p class="hint" style="margin-top:.65rem">Edit either amount to scale the recipe from 27 g of grounds for about 296 mL of finished coffee. Water includes an allowance for what the grounds absorb.</p>
+<p class="error" id="recipe-error" role="status" hidden>Enter 88–439 mL of finished coffee or 8–40 g of grounds.</p>
 </div>
 <div id="pour-recipe">
 <div class="panel result" aria-live="polite">
@@ -128,11 +134,6 @@ footer{margin-top:1rem}
 <section aria-labelledby="pours-heading">
 <h2 id="pours-heading">Pour sequence</h2>
 <p>Heat water to 195–205°F (91–96°C). Rinse the filter and discard the rinse water. Add the grounds, level the bed, then tare the full setup. Keep the scale running on the same tare through all pours.</p>
-<label><input id="timer-enabled" type="checkbox" checked> Show brew timer</label>
-<div class="panel" id="brew-clock">
-<div class="clock-row"><span class="clock" id="elapsed" aria-label="Elapsed time">0:00</span><div><button type="button" id="start">Start</button> <button type="button" id="reset" disabled>Reset</button></div></div>
-<p id="now" role="status">Start with your first pour.</p>
-</div>
 <ol class="phase-list" id="phases"></ol>
 </section>
 </div>
@@ -160,6 +161,11 @@ footer{margin-top:1rem}
 <script>
 'use strict';
 const get = id => document.getElementById(id);
+const yieldInput = get('yield');
+const doseInput = get('pour-dose');
+const timerEnabled = get('timer-enabled');
+const finishedMlPerGram = 296 / 27;
+
 const views = ['home', 'oxo', 'pour'];
 const phases = [
   {at:0, name:'Bloom', fraction:50/350, laps:3},
@@ -246,11 +252,10 @@ function updateRecipes() {
     Math.round(cups * 5 * 29.5735295625).toLocaleString('en-US') + ' mL';
   get('oxo-mode').textContent = cups <= 4 ? '2–4 cups' : '5–9 cups';
   updateGrinder('oxo', grounds);
-  const yieldInput = get('yield');
-  const doseInput = get('pour-dose');
   const recipeValid = valid(yieldInput) && valid(doseInput);
   get('recipe-error').hidden = recipeValid;
   get('pour-recipe').hidden = !recipeValid;
+  get('brew-clock').hidden = !recipeValid || !timerEnabled.checked;
   if (!recipeValid) return;
   const dose = doseInput.valueAsNumber;
   waterWeight = Math.round(yieldInput.valueAsNumber + 2 * dose);
@@ -271,7 +276,7 @@ const elapsedTime = () => pausedTime + (startedAt === null ? 0 : performance.now
 function renderTimer() {
   const started = startedAt !== null || pausedTime > 0;
   const seconds = Math.floor(elapsedTime()/1000);
-  const index = phases.findLastIndex(phase => seconds >= phase.at);
+  const index = phases.findIndex((_, i) => i === phases.length - 1 || seconds < phases[i + 1].at);
   const phase = phases[index];
   get('elapsed').textContent = format(seconds);
   get('start').textContent = startedAt !== null ? 'Pause' : started ? 'Resume' : 'Start';
@@ -285,7 +290,9 @@ function renderTimer() {
     status = phase.name + ' · to ' + Math.round(phase.fraction * waterWeight) +
       ' g total · ' + phase.laps + ' laps out, ' + phase.laps + ' laps in';
   } else if (started && phase.fraction) {
-    status = 'Next: ' + phases[index+1].name + ' at ' + format(phases[index+1].at);
+    const next = phases[index + 1];
+    status = 'Next: ' + next.name + ' at ' + format(next.at) +
+      (next.fraction ? ' · to ' + Math.round(next.fraction * waterWeight) + ' g total' : '');
   } else if (started) {
     status = 'Drawdown · stop when the bed drains.';
   }
@@ -308,11 +315,18 @@ get('start').addEventListener('click', () => {
   renderTimer();
 });
 get('reset').addEventListener('click', () => stopTimer(true));
-get('timer-enabled').addEventListener('change', event => {
-  get('brew-clock').hidden = !event.target.checked;
-  if (!event.target.checked) stopTimer(true);
+timerEnabled.addEventListener('change', () => {
+  if (!timerEnabled.checked) stopTimer(true);
+  updateRecipes();
 });
-get('pour-inputs').addEventListener('input', () => {
+get('pour-inputs').addEventListener('input', ({target}) => {
+  if (valid(target)) {
+    if (target === yieldInput) {
+      doseInput.value = (yieldInput.valueAsNumber / finishedMlPerGram).toFixed(1);
+    } else {
+      yieldInput.value = Math.round(doseInput.valueAsNumber * finishedMlPerGram);
+    }
+  }
   stopTimer(true);
   updateRecipes();
 });
